@@ -1,0 +1,68 @@
+import { XMLParser } from "fast-xml-parser";
+
+export type RSSFeed = {
+  channel: {
+    title: string;
+    link: string;
+    description: string;
+    item: RSSItem[];
+  };
+};
+
+export type RSSItem = {
+  title: string;
+  link: string;
+  description: string;
+  pubDate: string;
+};
+
+export async function fetchFeed(url: string): Promise<RSSFeed> {
+  const response = await fetch(url, {
+    headers: {
+      "User-Agent": "gator",
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch feed: ${response.statusText}`);
+  }
+
+  const xmlString = await response.text();
+  
+  const parser = new XMLParser({
+    ignoreAttributes: false,
+    attributeNamePrefix: "",
+  });
+  
+  const rawData = parser.parse(xmlString);
+
+  if (!rawData.rss || !rawData.rss.channel) {
+    throw new Error("Invalid RSS feed: Missing channel field");
+  }
+
+  const channel = rawData.rss.channel;
+
+  // Ensure items is always an array
+  let items: RSSItem[] = [];
+  if (channel.item) {
+    if (Array.isArray(channel.item)) {
+      items = channel.item;
+    } else {
+      items = [channel.item];
+    }
+  }
+
+  return {
+    channel: {
+      title: channel.title || "",
+      link: channel.link || "",
+      description: channel.description || "",
+      item: items.map((item) => ({
+        title: item.title || "",
+        link: item.link || "",
+        description: item.description || "",
+        pubDate: item.pubDate || "",
+      })),
+    },
+  };
+}
